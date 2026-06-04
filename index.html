@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>팀 효과성 진단</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css" />
+  <style>
+    :root {
+      --sky: #38BDF8;
+      --sky-light: #E0F4FD;
+      --sky-mid: #7DD3FC;
+      --ocean: #0EA5E9;
+      --ocean-deep: #0369A1;
+      --mint: #34D399;
+      --mint-light: #D1FAE5;
+      --coral: #FB923C;
+      --coral-deep: #C2410C;
+      --white: #FFFFFF;
+      --text-main: #0C4A6E;
+      --text-muted: #64748B;
+      --border: rgba(56,189,248,0.25);
+      --bg-page: #F0F9FF;
+      --shadow: 0 2px 12px rgba(14,165,233,0.10);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; }
+    html, body { min-height: 100%; background: var(--bg-page); }
+
+    .page { display: none; flex-direction: column; min-height: 100vh; background: var(--bg-page); }
+    .page.active { display: flex; }
+
+    .topbar { background: var(--white); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+    .topbar-title { font-size: 15px; font-weight: 500; color: var(--text-main); }
+    .lock-btn { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 13px; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; transition: background .15s; }
+    .lock-btn:hover { background: var(--sky-light); color: var(--ocean); }
+    .back-btn { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 13px; display: flex; align-items: center; gap: 4px; padding: 4px 0; }
+    .back-btn:hover { color: var(--ocean); }
+
+    .btn-primary { width: 100%; padding: 14px; background: linear-gradient(135deg, var(--sky), var(--ocean)); color: var(--white); border: none; border-radius: 12px; font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 16px; transition: opacity .2s, transform .15s; }
+    .btn-primary:hover { opacity: .92; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .btn-secondary { padding: 12px; border: 1.5px solid var(--border); background: var(--white); border-radius: 12px; font-size: 14px; color: var(--text-muted); cursor: pointer; transition: all .15s; }
+    .btn-secondary:hover { border-color: var(--sky); color: var(--ocean); }
+    .error-msg { font-size: 13px; color: #EF4444; margin-top: 8px; min-height: 18px; }
+    .field-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; margin-top: 14px; }
+    .field-input { width: 100%; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; color: var(--text-main); background: var(--sky-light); outline: none; transition: border .2s; }
+    .field-input:focus { border-color: var(--sky); background: var(--white); }
+
+    .landing-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; }
+    .landing-card { background: var(--white); border-radius: 20px; border: 1px solid var(--border); padding: 32px 28px; width: 100%; max-width: 420px; box-shadow: var(--shadow); }
+    .landing-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .landing-title { font-size: 22px; font-weight: 500; color: var(--text-main); margin-bottom: 24px; }
+    .code-input { width: 100%; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 18px; font-weight: 500; letter-spacing: 4px; color: var(--text-main); background: var(--sky-light); text-transform: uppercase; outline: none; transition: border .2s; }
+    .code-input:focus { border-color: var(--sky); }
+    .code-input::placeholder { letter-spacing: 2px; font-size: 14px; font-weight: 400; color: var(--text-muted); }
+
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .role-card { border: 2px solid var(--border); border-radius: 14px; padding: 20px 14px; cursor: pointer; text-align: center; background: var(--white); transition: border-color .2s, background .2s, box-shadow .2s; position: relative; }
+    .role-card:hover:not(.completed) { border-color: var(--sky); background: var(--sky-light); }
+    .role-card.selected { border-color: var(--ocean); background: var(--sky-light); box-shadow: 0 0 0 3px rgba(14,165,233,0.18); }
+    .role-card.completed { opacity: .55; cursor: not-allowed; background: #F8FAFC; }
+    .role-name { font-size: 16px; font-weight: 500; color: var(--text-main); }
+    .role-badge { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 99px; background: var(--mint-light); color: #065F46; }
+    .role-badge.done { background: #FEE2E2; color: #991B1B; }
+    .role-check { position: absolute; top: 8px; right: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--ocean); display: none; align-items: center; justify-content: center; }
+    .role-card.selected .role-check { display: flex; }
+    .nickname-input { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 14px; color: var(--text-main); background: var(--white); outline: none; transition: border .2s; }
+    .nickname-input:focus { border-color: var(--sky); }
+
+    .survey-header { background: var(--white); border-bottom: 1px solid var(--border); padding: 16px 20px; position: sticky; top: 0; z-index: 9; }
+    .progress-bar-wrap { background: var(--sky-light); border-radius: 99px; height: 6px; margin-top: 10px; }
+    .progress-bar-fill { background: linear-gradient(90deg, var(--sky), var(--mint)); border-radius: 99px; height: 6px; transition: width .4s ease; }
+    .progress-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; text-align: right; }
+    .section-title { font-size: 17px; font-weight: 500; color: var(--text-main); }
+    .survey-body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .question-card { background: var(--white); border-radius: 16px; border: 1px solid var(--border); padding: 20px; }
+    .q-label { display: inline-block; background: var(--sky-light); color: var(--ocean-deep); font-size: 12px; font-weight: 500; border-radius: 8px; padding: 3px 10px; margin-bottom: 10px; }
+    .q-text { font-size: 14px; color: var(--text-main); line-height: 1.6; margin-bottom: 16px; }
+    .likert { display: flex; gap: 8px; justify-content: space-between; }
+    .likert-btn { flex: 1; border: 2px solid #E2EDF5; border-radius: 12px; background: var(--white); cursor: pointer; padding: 10px 4px; text-align: center; transition: all .18s; min-width: 0; position: relative; }
+    .likert-btn:hover { border-color: var(--sky); background: var(--sky-light); }
+    .likert-btn.selected { border-color: var(--ocean); background: linear-gradient(135deg, #E0F4FD, #D1FAE5); box-shadow: 0 0 0 3px rgba(14,165,233,0.18); }
+    .likert-btn.selected .likert-num { color: var(--ocean-deep); font-size: 18px; }
+    .likert-num { font-size: 16px; font-weight: 500; color: var(--text-main); display: block; transition: all .18s; }
+    .likert-text { font-size: 10px; color: var(--text-muted); display: block; margin-top: 2px; line-height: 1.3; }
+    .likert-btn.selected .likert-text { color: var(--ocean-deep); font-weight: 500; }
+    .likert-btn.selected::after { content: ''; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ocean); }
+    .survey-footer { background: var(--white); border-top: 1px solid var(--border); padding: 14px 20px; display: flex; gap: 12px; position: sticky; bottom: 0; }
+    .btn-prev { flex: 0 0 100px; }
+    .btn-next { flex: 1; padding: 12px; background: linear-gradient(135deg, var(--sky), var(--ocean)); color: var(--white); border: none; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity .2s; }
+    .btn-next:disabled { opacity: .4; cursor: not-allowed; }
+
+    .complete-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; text-align: center; gap: 16px; }
+    .complete-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--mint-light); display: flex; align-items: center; justify-content: center; }
+    .complete-title { font-size: 20px; font-weight: 500; color: var(--text-main); }
+    .complete-sub { font-size: 14px; color: var(--text-muted); line-height: 1.7; }
+
+    .admin-login-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; }
+    .admin-card { background: var(--white); border-radius: 20px; border: 1px solid var(--border); padding: 32px 28px; width: 100%; max-width: 380px; box-shadow: var(--shadow); }
+    .admin-title { font-size: 18px; font-weight: 500; color: var(--text-main); margin-bottom: 4px; }
+    .admin-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+
+    .admin-topbar { background: var(--white); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+    .admin-dash-body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; max-width: 720px; margin: 0 auto; width: 100%; }
+    .session-list { display: flex; flex-direction: column; gap: 12px; }
+    .session-card { background: var(--white); border-radius: 14px; border: 1px solid var(--border); padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .session-info { flex: 1; min-width: 0; }
+    .session-name { font-size: 14px; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+    .btn-sm { padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 500; cursor: pointer; border: none; transition: all .15s; }
+    .btn-view { background: var(--sky-light); color: var(--ocean-deep); }
+    .btn-view:hover { background: var(--sky-mid); }
+    .btn-create { background: linear-gradient(135deg, var(--sky), var(--ocean)); color: var(--white); padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; border: none; cursor: pointer; width: 100%; margin-top: 14px; }
+    .create-panel { background: var(--white); border-radius: 16px; border: 1px solid var(--border); padding: 20px; }
+    .create-panel-title { font-size: 15px; font-weight: 500; color: var(--text-main); margin-bottom: 16px; }
+    .role-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .report-topbar { background: var(--white); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 10; }
+    .report-body { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; max-width: 720px; margin: 0 auto; width: 100%; }
+    .btn-pdf { display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: linear-gradient(135deg, #0EA5E9, #0369A1); color: #fff; border: none; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity .2s, transform .15s; white-space: nowrap; margin-left: auto; }
+    .btn-pdf:hover { opacity: .9; transform: translateY(-1px); }
+
+    .report-header-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+    .report-team { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .report-title { font-size: 20px; font-weight: 500; color: var(--text-main); margin-bottom: 20px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .summary-box { background: var(--sky-light); border-radius: 12px; padding: 14px 8px; text-align: center; border: 1px solid rgba(56,189,248,0.3); }
+    .summary-box.highlight { background: #FFF7ED; border-color: rgba(251,146,60,0.3); }
+    .summary-val { font-size: 22px; font-weight: 500; color: var(--ocean-deep); }
+    .summary-box.highlight .summary-val { color: var(--coral-deep); }
+    .summary-lbl { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .report-section { background: var(--white); border-radius: 16px; border: 1px solid var(--border); padding: 20px; }
+    .report-section-title { font-size: 15px; font-weight: 500; color: var(--text-main); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .section-icon { width: 24px; height: 24px; border-radius: 6px; background: var(--sky-light); display: flex; align-items: center; justify-content: center; }
+    .score-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--sky-light); }
+    .score-row:last-child { border-bottom: none; }
+    .score-cat { flex: 1; font-size: 13px; color: var(--text-main); }
+    .score-num { font-size: 13px; font-weight: 500; width: 36px; text-align: center; }
+    .score-num.r1 { color: var(--ocean-deep); }
+    .score-num.r2 { color: var(--coral-deep); }
+    .score-gap { font-size: 12px; font-weight: 500; width: 40px; text-align: right; }
+    .score-gap.pos { color: var(--ocean); }
+    .score-gap.neg { color: var(--coral); }
+    .bar-wrap { flex: 2; display: flex; flex-direction: column; gap: 3px; }
+    .bar-track { height: 5px; background: var(--sky-light); border-radius: 99px; overflow: hidden; }
+    .bar-fill-r1 { height: 100%; background: var(--ocean); border-radius: 99px; }
+    .bar-fill-r2 { height: 100%; background: var(--coral); border-radius: 99px; }
+
+    .agenda-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+    .agenda-card:last-child { margin-bottom: 0; }
+    .agenda-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .agenda-rank-badge { font-size: 11px; font-weight: 500; background: var(--sky-light); color: var(--ocean-deep); padding: 3px 10px; border-radius: 99px; }
+    .agenda-sec-badge { font-size: 11px; color: var(--text-muted); }
+    .agenda-q { font-size: 14px; font-weight: 500; color: var(--text-main); margin-bottom: 10px; line-height: 1.5; }
+    .gap-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 99px; margin-bottom: 8px; }
+    .gap-badge.blue { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+    .gap-badge.orange { background: #FFF7ED; color: var(--coral-deep); border: 1px solid #FED7AA; }
+    .agenda-scores { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+    .agenda-divider { height: 1px; background: var(--sky-light); margin-bottom: 12px; }
+    .agenda-advice { background: #F8FBFF; border-radius: 10px; padding: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+    .advice-block-title { font-size: 12px; font-weight: 500; color: var(--ocean-deep); margin-bottom: 4px; }
+    .advice-text { font-size: 12px; color: #334155; line-height: 1.7; }
+    .advice-q-item { font-size: 12px; color: #334155; line-height: 1.7; padding-left: 10px; position: relative; }
+    .advice-q-item::before { content: '·'; position: absolute; left: 0; }
+    .advice-action { font-size: 12px; color: #065F46; background: var(--white); border-radius: 8px; padding: 8px 12px; line-height: 1.6; border: 1.5px solid #34D399; }
+    .radar-wrap { position: relative; width: 100%; height: 260px; }
+
+    .loading-overlay { position: fixed; inset: 0; background: rgba(240,249,255,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 999; }
+    .loading-spinner { width: 36px; height: 36px; border: 3px solid var(--sky-light); border-top-color: var(--ocean); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-size: 14px; color: var(--text-muted); }
+
+    @media (max-width: 480px) {
+      .summary-grid { grid-template-columns: repeat(2, 1fr); }
+      .landing-card { padding: 24px 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- 로딩 오버레이 -->
+<div class="loading-overlay" id="loading-overlay" style="display:none;">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loading-text">저장 중...</div>
+</div>
+
+<!-- PAGE: LANDING -->
+<div class="page active" id="page-landing">
+  <div class="topbar">
+    <span class="topbar-title">팀 효과성 진단</span>
+    <button class="lock-btn" onclick="goAdminLogin()"><i class="ti ti-lock"></i> 관리자</button>
+  </div>
+  <div class="landing-body">
+    <div class="landing-card">
+      <div class="landing-label">참여 코드를 입력하세요</div>
+      <div class="landing-title">팀 효과성 진단</div>
+      <input class="code-input" id="code-input" maxlength="6" placeholder="예: N283W6" oninput="this.value=this.value.toUpperCase()" />
+      <div class="error-msg" id="code-error"></div>
+      <button class="btn-primary" onclick="submitCode()">참여하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: ROLE SELECT -->
+<div class="page" id="page-role">
+  <div class="topbar">
+    <button class="back-btn" onclick="showPage('page-landing')"><i class="ti ti-arrow-left"></i> 처음으로</button>
+    <span class="topbar-title" id="role-session-name"></span>
+  </div>
+  <div class="landing-body">
+    <div class="landing-card">
+      <div class="landing-label">역할을 선택하세요</div>
+      <div class="landing-title" id="role-session-title"></div>
+      <div class="role-grid" id="role-grid"></div>
+      <div class="field-label">닉네임 <span style="color:var(--text-muted);font-size:11px;">(선택)</span></div>
+      <input class="nickname-input" id="nickname-input" placeholder="닉네임을 입력하세요" maxlength="12" />
+      <button class="btn-primary" id="role-start-btn" onclick="startSurvey()" disabled>진단 시작</button>
+      <div class="error-msg" id="role-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: SURVEY -->
+<div class="page" id="page-survey">
+  <div class="survey-header">
+    <div class="section-title" id="survey-section-title"></div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="progress-label" id="progress-label"></div>
+  </div>
+  <div class="survey-body" id="survey-body"></div>
+  <div class="survey-footer">
+    <button class="btn-secondary btn-prev" id="btn-prev" onclick="surveyPrev()">이전</button>
+    <button class="btn-next" id="btn-next" onclick="surveyNext()" disabled>다음</button>
+  </div>
+</div>
+
+<!-- PAGE: COMPLETE -->
+<div class="page" id="page-complete">
+  <div class="topbar"><span class="topbar-title">진단 완료</span></div>
+  <div class="complete-body">
+    <div class="complete-icon"><i class="ti ti-check" style="font-size:32px;color:var(--mint);"></i></div>
+    <div class="complete-title">응답이 제출되었습니다!</div>
+    <div class="complete-sub" id="complete-sub"></div>
+    <button class="btn-primary" style="max-width:280px;" onclick="showPage('page-landing')">처음으로 돌아가기</button>
+  </div>
+</div>
+
+<!-- PAGE: ADMIN LOGIN -->
+<div class="page" id="page-admin-login">
+  <div class="topbar">
+    <button class="back-btn" onclick="showPage('page-landing')"><i class="ti ti-arrow-left"></i> 돌아가기</button>
+    <span class="topbar-title">관리자 로그인</span>
+  </div>
+  <div class="admin-login-body">
+    <div class="admin-card">
+      <div class="admin-title">관리자 페이지</div>
+      <div class="admin-sub">비밀번호를 입력하세요</div>
+      <input class="field-input" type="password" id="admin-pw" placeholder="비밀번호" onkeydown="if(event.key==='Enter')adminLogin()" />
+      <div class="error-msg" id="admin-error"></div>
+      <button class="btn-primary" onclick="adminLogin()">로그인</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: ADMIN DASHBOARD -->
+<div class="page" id="page-admin">
+  <div class="admin-topbar">
+    <span class="topbar-title">관리자 대시보드</span>
+    <button class="btn-secondary" style="padding:7px 14px;font-size:12px;" onclick="adminLogout()">로그아웃</button>
+  </div>
+  <div class="admin-dash-body">
+    <div class="create-panel">
+      <div class="create-panel-title"><i class="ti ti-plus"></i> 새 진단 세션 만들기</div>
+      <div class="field-label">대제목</div>
+      <input class="field-input" id="new-title" placeholder="예: 상품개발파트 NLA워크숍_260422" />
+      <div class="role-row" style="margin-top:10px;">
+        <div><div class="field-label">역할 1 명칭</div><input class="field-input" id="new-role1" value="파트장" /></div>
+        <div><div class="field-label">역할 2 명칭</div><input class="field-input" id="new-role2" value="파트원" /></div>
+      </div>
+      <button class="btn-create" onclick="createSession()">세션 생성 및 코드 발급</button>
+      <div id="new-code-result" style="margin-top:12px;min-height:20px;"></div>
+    </div>
+    <div>
+      <div style="font-size:14px;font-weight:500;color:var(--text-main);margin-bottom:12px;">진단 세션 목록</div>
+      <div class="session-list" id="session-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: REPORT -->
+<div class="page" id="page-report">
+  <div class="report-topbar">
+    <button class="back-btn" onclick="showPage('page-admin')"><i class="ti ti-arrow-left"></i> 목록으로</button>
+    <span class="topbar-title" id="report-topbar-title" style="flex:1;padding-left:8px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+    <button class="btn-pdf" onclick="printReport()"><i class="ti ti-printer"></i> PDF 저장</button>
+  </div>
+  <div class="report-body" id="report-body"></div>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, doc, setDoc, getDoc, collection, getDocs, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { Chart, registerables } from "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/+esm";
+  Chart.register(...registerables);
+
+  /* ── Firebase 초기화 ── */
+  const firebaseConfig = {
+    apiKey: "AIzaSyAhWjwKeWi_zSVSDazwq_Y_B7naLy4k8jY",
+    authDomain: "team-assessment-260604.firebaseapp.com",
+    projectId: "team-assessment-260604",
+    storageBucket: "team-assessment-260604.firebasestorage.app",
+    messagingSenderId: "89682845842",
+    appId: "1:89682845842:web:6fc5b69987dcdb163c864b"
+  };
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  /* ── 상수 ── */
+  const ADMIN_PW = 'kbl@0308#';
+  const QUESTIONS = [
+    {id:'1-1',sec:1,text:'우리 팀의 역할과 존재 이유를 명확히 알고 있다'},
+    {id:'1-2',sec:1,text:'우리 팀이 조직 내에서 어떤 가치를 만들어내는지 이해하고 있다'},
+    {id:'1-3',sec:1,text:"구성원들은 '하나의 팀'이라는 소속감을 느끼고 있다"},
+    {id:'2-1',sec:2,text:'우리 팀의 목표는 구체적이고 명확하게 정의되어 있다'},
+    {id:'2-2',sec:2,text:'우리 팀의 목표는 도전적이면서도 달성 가능하다'},
+    {id:'2-3',sec:2,text:'구성원들은 목표의 중요성과 우선순위를 이해하고 있다'},
+    {id:'3-1',sec:3,text:'팀 내 역할과 책임이 명확하게 구분되어 있다'},
+    {id:'3-2',sec:3,text:'구성원들은 자신의 역할에 필요한 역량을 충분히 갖추고 있다'},
+    {id:'3-3',sec:3,text:'협업 시 각자의 역할이 자연스럽게 연결되며 상호보완적이다'},
+    {id:'4-1',sec:4,text:'업무에 필요한 정보가 적시에 충분히 공유된다'},
+    {id:'4-2',sec:4,text:'회의나 업무 중에 다른 의견을 자유롭게 말할 수 있다'},
+    {id:'4-3',sec:4,text:'업무 요청이나 전달 내용이 구체적이고 오해가 적다'},
+    {id:'5-1',sec:5,text:'업무 진행 방식(보고, 의사결정 등)이 명확하게 정리되어 있다'},
+    {id:'5-2',sec:5,text:'업무 협업 시 불필요한 반복이나 혼선이 적다'},
+    {id:'5-3',sec:5,text:'업무 진행 중 발생하는 문제를 빠르게 공유하고 조정한다'},
+  ];
+  const SEC_NAMES = {1:'팀 정체성',2:'팀 목표',3:'팀 구조 및 역할분담',4:'소통',5:'업무 프로세스'};
+  const SECTIONS = [1,2,3,4,5];
+  const LIKERT = ['전혀\n아니다','그렇지\n않다','보통이다','그렇다','매우\n그렇다'];
+  const ADVICE = {
+    '1-1':{inter:'팀의 존재 이유에 대한 인식 차이가 있습니다. 구성원들이 팀의 미션을 명확히 체감하지 못하고 있을 수 있습니다.',questions:['우리 팀의 역할을 한 문장으로 표현한다면 어떻게 표현하시겠나요?','팀 밖의 사람에게 우리 팀을 소개할 때 어떻게 설명하시나요?'],action:'팀 미션 카드를 함께 작성하고 협업 공간에 상시 게시해 보세요.'},
+    '1-2':{inter:'조직 내 팀의 가치 창출에 대한 공유된 이해가 부족할 수 있습니다.',questions:['우리 팀이 가장 잘 기여하는 부분은 무엇이라고 생각하나요?','다른 팀이 우리 팀 없이 가장 어려워할 일은 무엇일까요?'],action:'분기마다 팀 성과를 조직 목표와 연결하는 짧은 공유 세션을 진행해 보세요.'},
+    '1-3':{inter:'소속감 부족은 팀 응집력과 직결됩니다. 리더와 구성원 간 팀에 대한 귀속 감도에 차이가 있습니다.',questions:['우리 팀이라는 느낌이 가장 강하게 드는 순간은 언제인가요?','팀으로서 함께 이루어낸 경험 중 기억에 남는 것은 무엇인가요?'],action:'월 1회 비업무적 팀 활동(점심, 짧은 회고 등)을 정례화해 보세요.'},
+    '2-1':{inter:'목표의 구체성에 대한 인식 격차가 있습니다.',questions:['우리 팀의 올해 가장 중요한 목표 3가지를 바로 말할 수 있나요?','목표 달성 기준이 명확하게 정해져 있나요?'],action:'팀 목표를 OKR 또는 SMART 형식으로 문서화하고 공유하세요.'},
+    '2-2':{inter:'목표의 도전성과 달성 가능성 균형에 대한 시각 차이가 존재합니다.',questions:['현재 목표 수준이 도전적이라고 느끼나요, 아니면 부담스럽게 느끼나요?','목표 달성을 위해 현재 가장 큰 장애물은 무엇인가요?'],action:'목표 설정 시 구성원이 함께 참여하는 상향식 목표 조율 과정을 도입해 보세요.'},
+    '2-3':{inter:'목표 우선순위에 대한 공유가 부족합니다.',questions:['이번 달 가장 먼저 집중해야 할 업무는 무엇이라고 생각하나요?','우선순위가 바뀔 때 어떻게 알게 되나요?'],action:'주 1회 짧은 우선순위 정렬 미팅(15분 스탠드업)을 정례화해 보세요.'},
+    '3-1':{inter:'역할과 책임의 명확성에 대한 인식 차이가 있습니다.',questions:['현재 내 역할과 다른 팀원의 역할 경계가 명확하다고 느끼나요?','"이건 누가 하는 거지?"라는 상황이 자주 발생하나요?'],action:'팀 RACI 매트릭스를 작성하고 공유하세요.'},
+    '3-2':{inter:'구성원의 역량 보유에 대한 리더와 구성원의 인식이 다릅니다.',questions:['현재 내 업무를 수행하는 데 부족하다고 느끼는 역량이 있나요?','팀 내에서 스킬을 개발할 기회가 충분하다고 느끼나요?'],action:'개인별 역량 개발 계획(IDP)을 수립하고 분기별로 리뷰해 보세요.'},
+    '3-3':{inter:'협업 시 역할 연결이 매끄럽지 않다고 느끼는 구성원이 있습니다.',questions:['협업 과정에서 가장 자주 막히는 지점은 어디인가요?','다른 팀원의 업무와 내 업무가 어떻게 연결되는지 알고 있나요?'],action:'프로젝트 킥오프 시 역할 간 연결 지점을 명시하는 협업 지도를 함께 그려보세요.'},
+    '4-1':{inter:'정보 공유의 적시성과 충분성에 인식 격차가 큽니다.',questions:['업무에 필요한 정보를 가장 늦게 받는다고 느끼는 순간은 언제인가요?','현재 정보 공유 채널이 충분히 활용되고 있다고 느끼나요?'],action:'주 1회 5분 팀 업데이트 루틴을 도입해 보세요.'},
+    '4-2':{inter:'심리적 안전감에 차이가 있습니다.',questions:['회의 중 다른 의견을 말하기 어렵다고 느낀 적이 있나요?','팀 내에서 의견 충돌이 생길 때 어떻게 해결되고 있나요?'],action:'회의 시작 전 모든 의견이 환영됨을 선언하고, 익명 의견 수렴 방식도 활용해 보세요.'},
+    '4-3':{inter:'업무 요청 및 전달의 명확성이 부족합니다.',questions:['업무 요청이 불명확하다고 느낀 적이 있나요?','어떤 전달 형식이 가장 효과적이라고 느끼나요?'],action:'업무 요청 템플릿(목적, 기한, 기대 결과물)을 팀 내 표준으로 정해 사용해 보세요.'},
+    '5-1':{inter:'업무 진행 방식과 의사결정 프로세스가 명확하게 공유되지 않고 있습니다.',questions:['보고 기준이나 의사결정 절차가 명문화되어 있나요?','결정 권한 범위가 불명확하다고 느낀 적이 있나요?'],action:'팀 운영 규칙을 문서화하고 온보딩 자료에 포함시키세요.'},
+    '5-2':{inter:'불필요한 반복과 혼선이 발생하고 있습니다.',questions:['반복적으로 같은 혼선이 생기는 업무가 있나요?','표준화되었으면 하는 업무 방식이 있다면 무엇인가요?'],action:'팀 내 반복 혼선 TOP 3를 함께 파악하고 표준 절차를 문서화해 보세요.'},
+    '5-3':{inter:'문제 발생 시 공유와 조정이 빠르게 이루어지지 않고 있습니다.',questions:['문제가 생겼을 때 바로 공유하기 어렵다고 느낀 적이 있나요?','문제 공유 시 비난보다 해결에 초점을 맞추는 분위기가 있나요?'],action:'"문제 공유 = 좋은 일"이라는 인식 강화를 위해 잘 공유한 사례를 회의에서 칭찬하는 루틴을 만들어 보세요.'},
+  };
+
+  /* ── 상태 ── */
+  let currentSession = null, currentRole = null, currentNick = '';
+  let surveyAnswers = {}, currentSec = 1;
+  let currentReportCode = null, radarChartInstance = null;
+  let currentSessionData = null;
+
+  /* ── 유틸 ── */
+  function randCode() {
+    const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)];
+    return s;
+  }
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+  function avg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+  function showLoading(text = '처리 중...') {
+    document.getElementById('loading-text').textContent = text;
+    document.getElementById('loading-overlay').style.display = 'flex';
+  }
+  function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
+
+  /* ── 전역 함수 등록 ── */
+  window.goAdminLogin = () => showPage('page-admin-login');
+  window.showPage = showPage;
+
+  /* ── 랜딩 ── */
+  window.submitCode = async () => {
+    const code = document.getElementById('code-input').value.trim().toUpperCase();
+    const err = document.getElementById('code-error');
+    if (code.length < 6) { err.textContent = '6자리 코드를 입력해 주세요.'; return; }
+    showLoading('세션 확인 중...');
+    try {
+      const snap = await getDoc(doc(db, 'sessions', code));
+      if (!snap.exists()) { err.textContent = '존재하지 않는 코드입니다.'; hideLoading(); return; }
+      err.textContent = '';
+      currentSession = code;
+      currentSessionData = snap.data();
+      loadRolePage(currentSessionData);
+      hideLoading();
+      showPage('page-role');
+    } catch(e) { err.textContent = '오류가 발생했습니다. 다시 시도해 주세요.'; hideLoading(); }
+  };
+
+  /* ── 역할 선택 ── */
+  function role1Completed(sess) { return (sess.responses || []).some(r => r.role === 0); }
+
+  function loadRolePage(sess) {
+    document.getElementById('role-session-name').textContent = sess.title;
+    document.getElementById('role-session-title').textContent = sess.title;
+    const r1done = role1Completed(sess);
+    document.getElementById('role-grid').innerHTML = `
+      <div class="role-card${r1done ? ' completed' : ''}" id="role-card-0" onclick="${r1done ? '' : 'selectRole(0)'}">
+        <div class="role-check"><i class="ti ti-check" style="font-size:12px;color:#fff;"></i></div>
+        <div class="role-name">${sess.role1}</div>
+        <span class="role-badge${r1done ? ' done' : ''}">${r1done ? '참여 완료' : '참여 가능'}</span>
+      </div>
+      <div class="role-card" id="role-card-1" onclick="selectRole(1)">
+        <div class="role-check"><i class="ti ti-check" style="font-size:12px;color:#fff;"></i></div>
+        <div class="role-name">${sess.role2}</div>
+        <span class="role-badge">참여 가능</span>
+      </div>`;
+    currentRole = null;
+    document.getElementById('role-start-btn').disabled = true;
+    document.getElementById('nickname-input').value = '';
+  }
+
+  window.selectRole = (idx) => {
+    if (idx === 0 && role1Completed(currentSessionData)) return;
+    document.querySelectorAll('.role-card:not(.completed)').forEach(c => c.classList.remove('selected'));
+    document.getElementById('role-card-' + idx).classList.add('selected');
+    currentRole = idx;
+    document.getElementById('role-start-btn').disabled = false;
+  };
+
+  /* ── 설문 ── */
+  window.startSurvey = () => {
+    if (currentRole === null) return;
+    currentNick = document.getElementById('nickname-input').value.trim();
+    surveyAnswers = {}; currentSec = 1;
+    renderSurveySection(1);
+    showPage('page-survey');
+  };
+
+  function renderSurveySection(sec) {
+    const qs = QUESTIONS.filter(q => q.sec === sec);
+    const done = QUESTIONS.filter(q => q.sec < sec).length;
+    document.getElementById('survey-section-title').textContent = `${sec}. ${SEC_NAMES[sec]}`;
+    document.getElementById('progress-fill').style.width = (done / QUESTIONS.length * 100) + '%';
+    document.getElementById('progress-label').textContent = `${done} / ${QUESTIONS.length}`;
+    document.getElementById('btn-prev').style.visibility = sec === 1 ? 'hidden' : 'visible';
+    document.getElementById('btn-next').textContent = sec === 5 ? '제출하기' : '다음';
+    document.getElementById('btn-next').disabled = true;
+    document.getElementById('survey-body').innerHTML = qs.map(q => `
+      <div class="question-card">
+        <span class="q-label">${q.id}</span>
+        <div class="q-text">${q.text}</div>
+        <div class="likert" id="likert-${q.id}">
+          ${LIKERT.map((l, i) => `
+            <button class="likert-btn${surveyAnswers[q.id] === i+1 ? ' selected' : ''}"
+              onclick="setAnswer('${q.id}', ${i+1}, this.closest('.likert'))">
+              <span class="likert-num">${i+1}</span>
+              <span class="likert-text">${l}</span>
+            </button>`).join('')}
+        </div>
+      </div>`).join('');
+    checkNext();
+  }
+
+  window.setAnswer = (qid, val, wrap) => {
+    surveyAnswers[qid] = val;
+    wrap.querySelectorAll('.likert-btn').forEach((b, i) => b.classList.toggle('selected', i+1 === val));
+    checkNext();
+  };
+
+  function checkNext() {
+    const qs = QUESTIONS.filter(q => q.sec === currentSec);
+    document.getElementById('btn-next').disabled = !qs.every(q => surveyAnswers[q.id]);
+  }
+
+  window.surveyPrev = () => { if (currentSec > 1) { currentSec--; renderSurveySection(currentSec); } };
+  window.surveyNext = () => {
+    if (!QUESTIONS.filter(q => q.sec === currentSec).every(q => surveyAnswers[q.id])) return;
+    if (currentSec < 5) { currentSec++; renderSurveySection(currentSec); }
+    else submitSurvey();
+  };
+
+  async function submitSurvey() {
+    showLoading('응답 저장 중...');
+    try {
+      const response = { role: currentRole, nick: currentNick, answers: { ...surveyAnswers }, ts: Date.now() };
+      await updateDoc(doc(db, 'sessions', currentSession), { responses: arrayUnion(response) });
+      const roleName = currentRole === 0 ? currentSessionData.role1 : currentSessionData.role2;
+      document.getElementById('complete-sub').textContent =
+        `${roleName}으로 응답이 완료되었습니다.\n관리자 페이지에서 결과를 확인할 수 있습니다.`;
+      hideLoading();
+      showPage('page-complete');
+    } catch(e) { alert('저장 중 오류가 발생했습니다. 다시 시도해 주세요.'); hideLoading(); }
+  }
+
+  /* ── 관리자 ── */
+  window.adminLogin = () => {
+    if (document.getElementById('admin-pw').value === ADMIN_PW) {
+      document.getElementById('admin-pw').value = '';
+      document.getElementById('admin-error').textContent = '';
+      loadAdminDash();
+      showPage('page-admin');
+    } else {
+      document.getElementById('admin-error').textContent = '비밀번호가 올바르지 않습니다.';
+    }
+  };
+  window.adminLogout = () => showPage('page-landing');
+
+  async function loadAdminDash() {
+    showLoading('세션 목록 불러오는 중...');
+    try {
+      const snap = await getDocs(collection(db, 'sessions'));
+      const list = document.getElementById('session-list');
+      if (snap.empty) {
+        list.innerHTML = '<div style="font-size:13px;color:var(--text-muted);text-align:center;padding:24px;">아직 생성된 세션이 없습니다.</div>';
+        hideLoading(); return;
+      }
+      const sessions = [];
+      snap.forEach(d => sessions.push({ code: d.id, ...d.data() }));
+      sessions.sort((a, b) => b.createdAt - a.createdAt);
+      list.innerHTML = sessions.map(s => {
+        const r1 = (s.responses || []).filter(r => r.role === 0).length;
+        const r2 = (s.responses || []).filter(r => r.role === 1).length;
+        return `<div class="session-card">
+          <div class="session-info">
+            <div class="session-name">${s.title}</div>
+            <div class="session-meta">코드: <strong>${s.code}</strong> &nbsp;|&nbsp; ${s.role1} ${r1}명 · ${s.role2} ${r2}명</div>
+          </div>
+          <button class="btn-sm btn-view" onclick="viewReport('${s.code}')">결과 보기</button>
+        </div>`;
+      }).join('');
+      hideLoading();
+    } catch(e) { alert('불러오기 오류: ' + e.message); hideLoading(); }
+  }
+
+  window.createSession = async () => {
+    const title = document.getElementById('new-title').value.trim();
+    const role1 = document.getElementById('new-role1').value.trim() || '파트장';
+    const role2 = document.getElementById('new-role2').value.trim() || '파트원';
+    if (!title) {
+      document.getElementById('new-code-result').innerHTML = '<span style="color:#EF4444;font-size:13px;">대제목을 입력해 주세요.</span>';
+      return;
+    }
+    showLoading('세션 생성 중...');
+    try {
+      let code;
+      let exists = true;
+      while (exists) {
+        code = randCode();
+        const snap = await getDoc(doc(db, 'sessions', code));
+        exists = snap.exists();
+      }
+      await setDoc(doc(db, 'sessions', code), { title, role1, role2, responses: [], createdAt: Date.now() });
+      document.getElementById('new-title').value = '';
+      document.getElementById('new-code-result').innerHTML =
+        `<div style="background:var(--mint-light);border-radius:10px;padding:12px 14px;font-size:13px;color:#065F46;">
+          ✅ 세션 생성 완료! 참여 코드: <strong style="font-size:16px;letter-spacing:3px;">${code}</strong>
+        </div>`;
+      hideLoading();
+      loadAdminDash();
+    } catch(e) { alert('세션 생성 오류: ' + e.message); hideLoading(); }
+  };
+
+  /* ── 결과 리포트 ── */
+  window.viewReport = async (code) => {
+    showLoading('결과 불러오는 중...');
+    try {
+      const snap = await getDoc(doc(db, 'sessions', code));
+      const sess = snap.data();
+      currentReportCode = code;
+
+      const r1res = (sess.responses || []).filter(r => r.role === 0);
+      const r2res = (sess.responses || []).filter(r => r.role === 1);
+
+      function sA(res, sec) { return avg(res.flatMap(r => QUESTIONS.filter(q => q.sec === sec).map(q => r.answers[q.id]).filter(Boolean))); }
+      function qA(res, qid) { return avg(res.map(r => r.answers[qid]).filter(Boolean)); }
+
+      const secData = SECTIONS.map(s => ({ sec: s, name: SEC_NAMES[s], r1: sA(r1res, s), r2: sA(r2res, s) }));
+      const qData = QUESTIONS.map(q => ({ ...q, r1: qA(r1res, q.id), r2: qA(r2res, q.id) }));
+      const allR1 = avg(secData.map(s => s.r1)), allR2 = avg(secData.map(s => s.r2));
+      const allAvg2 = (allR1 + allR2) / 2;
+      const maxGapSec = [...secData].sort((a, b) => Math.abs(b.r1-b.r2) - Math.abs(a.r1-a.r2))[0];
+      const top3 = [...qData].filter(q => q.r1 > 0 || q.r2 > 0).sort((a, b) => Math.abs(b.r1-b.r2) - Math.abs(a.r1-a.r2)).slice(0, 3);
+
+      function gapBadge(r1, r2, n1, n2) {
+        const gap = r1 - r2, abs = Math.abs(gap).toFixed(1);
+        return gap >= 0
+          ? `<span class="gap-badge blue">▲ +${abs} (${n1}이 더 긍정)</span>`
+          : `<span class="gap-badge orange">▲ +${abs} (${n2}이 더 긍정)</span>`;
+      }
+
+      document.getElementById('report-topbar-title').textContent = sess.title;
+      document.getElementById('report-body').innerHTML = `
+        <div class="report-header-card">
+          <div class="report-team">${sess.title}</div>
+          <div class="report-title">팀 효과성 진단 결과</div>
+          <div class="summary-grid">
+            <div class="summary-box"><div class="summary-val">${allR1.toFixed(1)}</div><div class="summary-lbl">${sess.role1} 평균</div></div>
+            <div class="summary-box"><div class="summary-val">${allR2.toFixed(1)}</div><div class="summary-lbl">${sess.role2} 평균</div></div>
+            <div class="summary-box"><div class="summary-val">${allAvg2.toFixed(1)}</div><div class="summary-lbl">전체 평균</div></div>
+            <div class="summary-box highlight"><div class="summary-val">+${Math.abs(maxGapSec.r1-maxGapSec.r2).toFixed(1)}</div><div class="summary-lbl">최대 갭: ${maxGapSec.name}</div></div>
+          </div>
+        </div>
+        <div class="report-section">
+          <div class="report-section-title"><span class="section-icon"><i class="ti ti-chart-radar" style="font-size:14px;color:var(--ocean);"></i></span>카테고리별 인식 갭</div>
+          <div style="display:flex;gap:12px;margin-bottom:10px;">
+            <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-muted);"><span style="width:10px;height:10px;border-radius:2px;background:var(--ocean);display:inline-block;"></span>${sess.role1}</span>
+            <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-muted);"><span style="width:10px;height:10px;border-radius:2px;background:var(--coral);display:inline-block;"></span>${sess.role2}</span>
+          </div>
+          <div class="radar-wrap"><canvas id="radar-chart" role="img" aria-label="레이더 차트"></canvas></div>
+        </div>
+        <div class="report-section">
+          <div class="report-section-title"><span class="section-icon"><i class="ti ti-list" style="font-size:14px;color:var(--ocean);"></i></span>카테고리별 점수</div>
+          ${secData.map(s => { const g = s.r1-s.r2; return `<div class="score-row">
+            <div class="score-cat">${s.name}</div>
+            <div class="score-num r1">${s.r1>0?s.r1.toFixed(1):'-'}</div>
+            <div class="score-num r2">${s.r2>0?s.r2.toFixed(1):'-'}</div>
+            <div class="bar-wrap"><div class="bar-track"><div class="bar-fill-r1" style="width:${s.r1/5*100}%"></div></div><div class="bar-track"><div class="bar-fill-r2" style="width:${s.r2/5*100}%"></div></div></div>
+            <div class="score-gap ${g>=0?'pos':'neg'}">${g>=0?'+':''}${g.toFixed(1)}</div>
+          </div>`; }).join('')}
+        </div>
+        <div class="report-section">
+          <div class="report-section-title"><span class="section-icon"><i class="ti ti-zoom-in" style="font-size:14px;color:var(--ocean);"></i></span>문항별 상세 점수</div>
+          ${SECTIONS.map(sec => {
+            const sqs = qData.filter(q => q.sec === sec);
+            const sr1 = sA(r1res,sec), sr2 = sA(r2res,sec), sg = sr1-sr2;
+            return `<div style="margin-bottom:16px;">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span style="background:var(--ocean);color:#fff;font-size:12px;font-weight:500;padding:2px 10px;border-radius:8px;">${sec}</span>
+                <span style="font-size:13px;font-weight:500;color:var(--text-main);">${SEC_NAMES[sec]}</span>
+                <span style="margin-left:auto;font-size:11px;color:var(--text-muted);">${sess.role1} ${sr1.toFixed(1)} · ${sess.role2} ${sr2.toFixed(1)} · <span style="color:${sg>=0?'var(--ocean)':'var(--coral)'};">갭 ${sg>=0?'+':''}${sg.toFixed(1)}</span></span>
+              </div>
+              ${sqs.map(q => { const g=q.r1-q.r2; return `<div class="score-row" style="padding-left:8px;">
+                <div class="score-cat" style="font-size:12px;">${q.id} ${q.text}</div>
+                <div class="score-num r1" style="font-size:12px;">${q.r1>0?q.r1.toFixed(1):'-'}</div>
+                <div class="score-num r2" style="font-size:12px;">${q.r2>0?q.r2.toFixed(1):'-'}</div>
+                <div class="score-gap ${g>=0?'pos':'neg'}" style="font-size:11px;">${g>=0?'+':''}${g.toFixed(1)}</div>
+              </div>`; }).join('')}
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="report-section">
+          <div class="report-section-title"><span class="section-icon"><i class="ti ti-bulb" style="font-size:14px;color:var(--ocean);"></i></span>토론 아젠다 TOP 3 — 코칭 가이드</div>
+          ${top3.length === 0
+            ? '<div style="font-size:13px;color:var(--text-muted);">아직 응답 데이터가 없습니다.</div>'
+            : top3.map((q, i) => { const adv = ADVICE[q.id]; return `<div class="agenda-card">
+              <div class="agenda-top"><span class="agenda-rank-badge">#${i+1}</span><span class="agenda-sec-badge">${SEC_NAMES[q.sec]}</span></div>
+              <div class="agenda-q">${q.text}</div>
+              ${gapBadge(q.r1, q.r2, sess.role1, sess.role2)}
+              <div class="agenda-scores">${sess.role1} <strong style="color:var(--ocean-deep);">${q.r1.toFixed(1)}점</strong> · ${sess.role2} <strong style="color:var(--coral-deep);">${q.r2.toFixed(1)}점</strong></div>
+              <div class="agenda-divider"></div>
+              <div class="agenda-advice">
+                <div><div class="advice-block-title">📌 상황 해석</div><div class="advice-text">${adv.inter}</div></div>
+                <div><div class="advice-block-title">💬 토론 질문</div>${adv.questions.map(qq=>`<div class="advice-q-item">${qq}</div>`).join('')}</div>
+                <div class="advice-action">✅ 액션 제안: ${adv.action}</div>
+              </div>
+            </div>`; }).join('')}
+        </div>`;
+
+      hideLoading();
+      showPage('page-report');
+
+      if (radarChartInstance) { radarChartInstance.destroy(); radarChartInstance = null; }
+      setTimeout(() => {
+        const ctx = document.getElementById('radar-chart');
+        if (!ctx) return;
+        radarChartInstance = new Chart(ctx, {
+          type: 'radar',
+          data: {
+            labels: secData.map(s => s.name),
+            datasets: [
+              { label: sess.role1, data: secData.map(s => s.r1), borderColor: '#0EA5E9', backgroundColor: 'rgba(14,165,233,0.15)', pointBackgroundColor: '#0EA5E9', borderWidth: 2 },
+              { label: sess.role2, data: secData.map(s => s.r2), borderColor: '#FB923C', backgroundColor: 'rgba(251,146,60,0.12)', pointBackgroundColor: '#FB923C', borderWidth: 2 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: { r: { min:0, max:5, ticks:{ stepSize:1, font:{size:10}, color:'#64748B' }, pointLabels:{ font:{size:11}, color:'#0C4A6E' }, grid:{ color:'rgba(56,189,248,0.2)' }, angleLines:{ color:'rgba(56,189,248,0.2)' } } },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }, 200);
+
+    } catch(e) { alert('결과 불러오기 오류: ' + e.message); hideLoading(); }
+  };
+
+  /* ── PDF 인쇄 ── */
+  window.printReport = async () => {
+    const snap = await getDoc(doc(db, 'sessions', currentReportCode));
+    const sess = snap.data();
+    const chartCanvas = document.getElementById('radar-chart');
+    const chartImg = chartCanvas ? chartCanvas.toDataURL('image/png') : '';
+    const r1res = (sess.responses||[]).filter(r=>r.role===0);
+    const r2res = (sess.responses||[]).filter(r=>r.role===1);
+    function sA(res,sec){return avg(res.flatMap(r=>QUESTIONS.filter(q=>q.sec===sec).map(q=>r.answers[q.id]).filter(Boolean)));}
+    function qA(res,qid){return avg(res.map(r=>r.answers[qid]).filter(Boolean));}
+    const secData=SECTIONS.map(s=>({sec:s,name:SEC_NAMES[s],r1:sA(r1res,s),r2:sA(r2res,s)}));
+    const qData=QUESTIONS.map(q=>({...q,r1:qA(r1res,q.id),r2:qA(r2res,q.id)}));
+    const allR1=avg(secData.map(s=>s.r1)),allR2=avg(secData.map(s=>s.r2));
+    const allAvg2=(allR1+allR2)/2;
+    const maxGapSec=[...secData].sort((a,b)=>Math.abs(b.r1-b.r2)-Math.abs(a.r1-a.r2))[0];
+    const top3=[...qData].filter(q=>q.r1>0||q.r2>0).sort((a,b)=>Math.abs(b.r1-b.r2)-Math.abs(a.r1-a.r2)).slice(0,3);
+    function gapB(r1,r2,n1,n2){const gap=r1-r2,abs=Math.abs(gap).toFixed(1);const s=gap>=0?'background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;':'background:#FFF7ED;color:#C2410C;border:1px solid #FED7AA;';return `<span style="display:inline-block;font-size:11px;font-weight:500;padding:3px 10px;border-radius:99px;${s}">▲ +${abs} (${gap>=0?n1:n2}이 더 긍정)</span>`;}
+    const html=`<div style="font-family:'Noto Sans KR',sans-serif;color:#0C4A6E;padding:20px;max-width:680px;margin:0 auto;">
+      <div style="border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:20px;margin-bottom:14px;">
+        <div style="font-size:11px;color:#64748B;">${sess.title}</div>
+        <div style="font-size:18px;font-weight:500;margin:4px 0 14px;">팀 효과성 진단 결과</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+          <div style="background:#E0F4FD;border-radius:8px;padding:12px 6px;text-align:center;"><div style="font-size:20px;font-weight:500;color:#0369A1;">${allR1.toFixed(1)}</div><div style="font-size:10px;color:#64748B;margin-top:2px;">${sess.role1} 평균</div></div>
+          <div style="background:#E0F4FD;border-radius:8px;padding:12px 6px;text-align:center;"><div style="font-size:20px;font-weight:500;color:#0369A1;">${allR2.toFixed(1)}</div><div style="font-size:10px;color:#64748B;margin-top:2px;">${sess.role2} 평균</div></div>
+          <div style="background:#E0F4FD;border-radius:8px;padding:12px 6px;text-align:center;"><div style="font-size:20px;font-weight:500;color:#0369A1;">${allAvg2.toFixed(1)}</div><div style="font-size:10px;color:#64748B;margin-top:2px;">전체 평균</div></div>
+          <div style="background:#FFF7ED;border-radius:8px;padding:12px 6px;text-align:center;"><div style="font-size:20px;font-weight:500;color:#C2410C;">+${Math.abs(maxGapSec.r1-maxGapSec.r2).toFixed(1)}</div><div style="font-size:10px;color:#64748B;margin-top:2px;">최대 갭: ${maxGapSec.name}</div></div>
+        </div>
+      </div>
+      ${chartImg?`<div style="border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:20px;margin-bottom:14px;text-align:center;"><div style="font-size:13px;font-weight:500;text-align:left;margin-bottom:10px;">카테고리별 인식 갭</div><img src="${chartImg}" style="width:280px;height:auto;" /></div>`:''}
+      <div style="border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:20px;margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:500;margin-bottom:10px;">카테고리별 점수</div>
+        ${secData.map(s=>{const g=s.r1-s.r2;return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #E0F4FD;"><div style="flex:1;font-size:12px;">${s.name}</div><div style="font-size:12px;font-weight:500;width:30px;text-align:center;color:#0369A1;">${s.r1>0?s.r1.toFixed(1):'-'}</div><div style="font-size:12px;font-weight:500;width:30px;text-align:center;color:#C2410C;">${s.r2>0?s.r2.toFixed(1):'-'}</div><div style="flex:2;"><div style="height:4px;background:#E0F4FD;border-radius:99px;margin-bottom:2px;overflow:hidden;"><div style="height:100%;background:#0EA5E9;width:${s.r1/5*100}%;border-radius:99px;"></div></div><div style="height:4px;background:#E0F4FD;border-radius:99px;overflow:hidden;"><div style="height:100%;background:#FB923C;width:${s.r2/5*100}%;border-radius:99px;"></div></div></div><div style="font-size:11px;font-weight:500;width:34px;text-align:right;color:${g>=0?'#0EA5E9':'#FB923C'};">${g>=0?'+':''}${g.toFixed(1)}</div></div>`;}).join('')}
+      </div>
+      <div style="border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:20px;margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:500;margin-bottom:10px;">문항별 상세 점수</div>
+        ${SECTIONS.map(sec=>{const sqs=qData.filter(q=>q.sec===sec);const sr1=sA(r1res,sec),sr2=sA(r2res,sec),sg=sr1-sr2;return `<div style="margin-bottom:12px;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;"><span style="background:#0EA5E9;color:#fff;font-size:11px;font-weight:500;padding:1px 8px;border-radius:6px;">${sec}</span><span style="font-size:12px;font-weight:500;">${SEC_NAMES[sec]}</span><span style="margin-left:auto;font-size:10px;color:#64748B;">${sess.role1} ${sr1.toFixed(1)} · ${sess.role2} ${sr2.toFixed(1)} · <span style="color:${sg>=0?'#0EA5E9':'#FB923C'};">갭 ${sg>=0?'+':''}${sg.toFixed(1)}</span></span></div>${sqs.map(q=>{const g=q.r1-q.r2;return `<div style="display:flex;align-items:center;gap:6px;padding:5px 0 5px 8px;border-bottom:1px solid #E0F4FD;"><div style="flex:1;font-size:11px;">${q.id} ${q.text}</div><div style="font-size:11px;font-weight:500;width:26px;text-align:center;color:#0369A1;">${q.r1>0?q.r1.toFixed(1):'-'}</div><div style="font-size:11px;font-weight:500;width:26px;text-align:center;color:#C2410C;">${q.r2>0?q.r2.toFixed(1):'-'}</div><div style="font-size:10px;font-weight:500;width:30px;text-align:right;color:${g>=0?'#0EA5E9':'#FB923C'};">${g>=0?'+':''}${g.toFixed(1)}</div></div>`;}).join('')}</div>`;}).join('')}
+      </div>
+      <div style="border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:20px;">
+        <div style="font-size:13px;font-weight:500;margin-bottom:12px;">토론 아젠다 TOP 3 — 코칭 가이드</div>
+        ${top3.map((q,i)=>{const adv=ADVICE[q.id];return `<div style="border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:14px;margin-bottom:10px;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;"><span style="font-size:10px;font-weight:500;background:#E0F4FD;color:#0369A1;padding:2px 8px;border-radius:99px;">#${i+1}</span><span style="font-size:10px;color:#64748B;">${SEC_NAMES[q.sec]}</span></div><div style="font-size:13px;font-weight:500;margin-bottom:8px;line-height:1.5;">${q.text}</div>${gapB(q.r1,q.r2,sess.role1,sess.role2)}<div style="font-size:11px;color:#64748B;margin:6px 0 10px;">${sess.role1} <strong style="color:#0369A1;">${q.r1.toFixed(1)}점</strong> · ${sess.role2} <strong style="color:#C2410C;">${q.r2.toFixed(1)}점</strong></div><div style="background:#F8FBFF;border-radius:8px;padding:12px;border:1px solid rgba(56,189,248,0.2);"><div style="font-size:11px;font-weight:500;color:#0369A1;margin-bottom:4px;">📌 상황 해석</div><div style="font-size:11px;color:#334155;line-height:1.7;margin-bottom:8px;">${adv.inter}</div><div style="font-size:11px;font-weight:500;color:#0369A1;margin-bottom:4px;">💬 토론 질문</div>${adv.questions.map(qq=>`<div style="font-size:11px;color:#334155;line-height:1.7;padding-left:8px;">· ${qq}</div>`).join('')}<div style="font-size:11px;color:#065F46;background:#fff;border-radius:6px;padding:8px 10px;margin-top:8px;border:1.5px solid #34D399;line-height:1.6;">✅ 액션 제안: ${adv.action}</div></div></div>`;}).join('')}
+      </div>
+    </div>`;
+    const win = window.open('','_blank','width=800,height=900');
+    if(!win){alert('팝업이 차단되었습니다. 팝업을 허용한 후 다시 시도해 주세요.');return;}
+    win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>팀효과성진단_${sess.title}</title><style>body{margin:0;padding:0;}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}@page{margin:10mm;size:A4;}}</style></head><body>${html}<script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>`);
+    win.document.close();
+  };
+</script>
+</body>
+</html>
